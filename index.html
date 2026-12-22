@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="light dark" />
 <link rel="icon" href="data:," />
-<title>Fann M290 TDMS Chart Tool</title>
+<title>Fann M290 TDMS Workbench</title>
 <style>
   button, [role="button"], select, summary, input:not([type="checkbox"], [type="radio"]) { min-height: 2.25rem; }
   body { padding-bottom: max(env(safe-area-inset-bottom, 0px), var(--bottom-padding, 0px)); }
@@ -31,13 +31,7 @@
   h3{ font-size:13px; margin:12px 0 6px; text-transform:uppercase; letter-spacing:.05em; color:var(--muted); }
   .sub{ color:var(--muted); font-size:13px; margin:0 0 12px; }
   .panel{ background:var(--panel); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow); padding:14px; }
-  /* Drop zone */
-  #dropZone{ border:2px dashed var(--accent); border-radius:12px; background:var(--panel);
     padding:26px 18px; text-align:center; cursor:pointer; transition:background .15s; }
-  #dropZone.drag{ background:var(--chip); }
-  #dropZone .big{ font-size:17px; font-weight:600; }
-  #dropZone .small{ color:var(--muted); font-size:13px; margin-top:4px; }
-  #dropZone input{ display:none; }
   .filebar{ display:none; margin-top:12px; }
   .filebar.show{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
   .chip{ background:var(--chip); border:1px solid var(--line); border-radius:999px; padding:4px 12px; font-size:13px; }
@@ -126,21 +120,83 @@
   input[type="range"]{ width:100%; accent-color:var(--accent); min-height:2.25rem; }
   .warnBox{ background:#fff4e0; border:1px solid #f0c987; color:#8a4b00; border-radius:7px; padding:7px 10px; font-size:12.5px; margin-top:8px; }
   @media (prefers-color-scheme: dark){ .warnBox{ background:#3d2c08; color:#ffcf87; } }
+  /* Header bar + start screen (workbench) */
+  .topbar{ background:#0a1f3c; color:#fff; }
+  .topbarIn{ max-width:1560px; margin:0 auto; padding:9px 14px; display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .badge{ background:#c81e1e; color:#fff; font-weight:800; font-size:12px; border-radius:4px; padding:2px 7px; letter-spacing:.04em; }
+  .topTitle{ font-weight:700; font-size:15.5px; margin-right:auto; }
+  .topbar button{ background:#122c52; border:1px solid #2c4a78; color:#eaf1fa; padding:6px 13px; font-size:13px; }
+  .topbar button:hover:not(:disabled){ background:#1a3a6b; color:#fff; border-color:#4a74b3; }
+  .topbar button:disabled{ opacity:.45; cursor:default; }
+  .startWrap{ max-width:760px; margin:34px auto 10px; }
+  .startCard{ background:var(--panel); border:1px solid var(--line); border-radius:12px; box-shadow:0 6px 24px rgba(16,34,52,.10); padding:30px 34px; }
+  .startCard.drag{ outline:2px dashed var(--accent); outline-offset:-8px; }
+  .startCard h1{ font-size:23px; margin:0 0 10px; }
+  .startCard .intro{ font-size:14.5px; margin:0 0 18px; }
+  .startGrid{ display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  @media (max-width:560px){ .startGrid{ grid-template-columns:1fr; } .startCard{ padding:22px 18px; } }
+  .startCard label{ display:block; font-size:12.5px; color:var(--muted); margin:0 0 4px; }
+  .startCard input[type="text"]{ width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; background:var(--panel); color:var(--ink); font-size:14px; }
+  .startBtns{ display:flex; flex-wrap:wrap; gap:10px; margin-top:16px; }
+  button.red{ background:#c81e1e; border-color:#c81e1e; color:#fff; padding:10px 20px; font-size:14.5px; border-radius:7px; }
+  button.red:hover{ background:#a81616; color:#fff; border-color:#a81616; }
+  button.bigOutline{ padding:10px 20px; font-size:14.5px; background:var(--panel); }
+  .credit{ font-style:italic; color:var(--muted); font-size:13.5px; margin:16px 0 2px; }
+  .startNote{ color:var(--muted); font-size:12.5px; margin:0 0 6px; }
+  .startCard h2{ text-transform:none; letter-spacing:0; color:var(--ink); font-size:16px; margin:20px 0 8px; }
+  .startCard ul{ margin:16px 0 0; padding-left:20px; font-size:13.5px; color:var(--ink); }
+  .startCard li{ margin:6px 0; }
+  #startMsg{ margin-top:12px; font-size:13px; display:none; }
+  #startMsg.err{ display:block; color:var(--danger); }
+  #startMsg.warn{ display:block; color:#b54708; }
+  #btnEditBc{ background:#c81e1e; border-color:#c81e1e; color:#fff; font-size:15px; padding:9px 22px; }
+  #btnEditBc:hover{ background:#a81616; color:#fff; }
   @media print{
-    body{ background:#fff; } .ctrlPanel, #dropZone, .chartTools, .noPrint{ display:none !important; }
+    .topbar, .startWrap{ display:none !important; }
+    body{ background:#fff; } .ctrlPanel, .chartTools, .noPrint{ display:none !important; }
     .layout{ grid-template-columns:1fr; } .panel{ box-shadow:none; border:none; padding:0; }
   }
 </style>
 </head>
 <body>
+<header class="topbar noPrint">
+  <div class="topbarIn">
+    <span class="badge">M290</span>
+    <span class="topTitle">TDMS Editor &amp; Simulation Workbench</span>
+    <button id="hdrSaveProj" disabled>Save project</button>
+    <button id="hdrSaveTdms" disabled>Save TDMS</button>
+    <button id="hdrPng" disabled>Export PNG</button>
+    <button id="hdrPdf" disabled>Export PDF</button>
+    <button id="hdrCsv" disabled>Export CSV</button>
+    <button id="hdrProjects">Projects</button>
+  </div>
+</header>
 <div class="wrap">
-  <h1>Fann M290 — Thickening Time Chart</h1>
-  <p class="sub">Reads original Fann M290 <b>.tdms</b> files in your browser. The source file is never modified or uploaded — values plotted are the recorded samples, exactly as stored.</p>
-
-  <div id="dropZone" role="button" tabindex="0" aria-label="Load a TDMS file">
-    <div class="big">Drop a .tdms file here, or tap to browse</div>
-    <div class="small">Fann M290 / Fann Data Manager TDMS export &middot; parsed locally on this device</div>
-    <input type="file" id="fileInput" accept=".tdms" />
+  <div class="startWrap" id="startWrap">
+    <div class="startCard" id="startCard">
+      <h1>M290 TDMS Editor &amp; Simulation Workbench</h1>
+      <p class="intro">Start a project from an original <b>.tdms</b> file, or reopen a saved project. Everything runs inside this browser window: files are never uploaded anywhere, and the original .tdms file is never changed.</p>
+      <div class="startGrid">
+        <div><label for="startClient">Client</label><input type="text" id="startClient" placeholder="e.g. Client name"></div>
+        <div><label for="startProjectId">Project ID</label><input type="text" id="startProjectId" placeholder="e.g. 1234567-1"></div>
+      </div>
+      <div class="startBtns">
+        <button id="btnNewProject" class="red">New project from .tdms file</button>
+        <button id="btnOpenProject" class="bigOutline">Open project file</button>
+        <button id="btnBackToChart" class="bigOutline" style="display:none;">Back to current chart</button>
+      </div>
+      <input type="file" id="fileInput" accept=".tdms" style="display:none;" />
+      <p class="credit">Designed by Karim Elshorbagy</p>
+      <p class="startNote">If the client and project ID are left empty they are filled from the file's Test Info. You can also drop a .tdms file onto this card.</p>
+      <div id="startMsg"></div>
+      <h2>Saved in this browser</h2>
+      <div id="startProjList"></div>
+      <ul>
+        <li><b>Original</b> mode shows the recorded samples exactly as stored. They cannot be edited.</li>
+        <li><b>Edited copy</b> and <b>Simulated</b> modes work on separate copies. Every edit is kept as a step in the history, with the tool, settings and time interval.</li>
+        <li>Any chart or file with edited or simulated values carries the edit status in the file name, the export details and the edit log, so it is never presented as the original measurement. Exports of the original stay unmarked. Saving TDMS always writes a new file — the original is never overwritten.</li>
+      </ul>
+    </div>
   </div>
   <div class="filebar" id="fileBar"></div>
   <div id="parseMsg"></div>
@@ -160,12 +216,12 @@
           <div id="tooltip"></div>
         </div>
         <div class="chartTools noPrint">
+          <button id="btnEditBc" title="Switch to the edited copy, select the Bc curve and drag on the chart to choose the interval">✎ Edit Bc curve</button>
           <button id="btnZoomOut" title="Zoom out time axis">− Zoom</button>
           <button id="btnZoomIn" title="Zoom in time axis">+ Zoom</button>
           <button id="btnResetView" class="primary">Full test</button>
           <button id="modePan" class="active">Drag: Pan</button>
           <button id="modeSelect">Drag: Select interval</button>
-          <button id="btnEditBc" class="primary" title="Switch to Corrected Visualization, select the Bc curve and jump to the editing toolbox">✏️ Edit Bc</button>
           <span class="hint" style="margin:0;">Wheel = zoom &middot; drag = pan / select &middot; double-click = reset &middot; hover = exact recorded values</span>
         </div>
         <div class="stats" id="statsBar"></div>
@@ -223,7 +279,7 @@
           <option value="detailed">Detailed (axes + event lines)</option>
         </select>
 
-        <div class="toolbox" id="editingToolbox">
+        <div class="toolbox">
           <h2>Editing toolbox</h2>
           <p class="hint" style="margin-top:0;">Edits go to the <b id="targetName">Corrected</b> layer only. The original recorded data is never changed. Switch mode above the chart to edit the Simulated layer.</p>
           <label for="selCurve">Curve to edit</label>
@@ -306,6 +362,8 @@
             <div><label for="projName">Project name</label><input type="text" id="projName" placeholder="e.g. KHALDA EDC-49 review"></div>
             <div><label for="projClient">Client</label><input type="text" id="projClient" placeholder="Client / well"></div>
           </div>
+          <label for="projId">Project ID</label>
+          <input type="text" id="projId" placeholder="e.g. 1234567-1">
           <label class="check"><input type="checkbox" id="chkEmbed"> Embed channel data in project file (larger, reopens without the TDMS)</label>
           <div class="btnRow">
             <button id="btnSaveProj" class="mini">Save project</button>
@@ -319,6 +377,7 @@
 
         <h3>Export</h3>
         <div class="btnRow">
+          <button id="btnSaveTdms" class="primary">Save TDMS (new file)</button>
           <button id="btnPng" class="primary">Export PNG (high-res)</button>
           <button id="btnPdf" class="primary">Export PDF</button>
           <button id="btnCsv">Export CSV (raw data)</button>
@@ -327,7 +386,7 @@
           <button id="btnCompare">Comparison PNG (original vs edited)</button>
           <button id="btnCsvEdit">CSV (original + edited)</button>
         </div>
-        <p class="hint">PNG/PDF use the current axes, time range, colors and labels. CSV exports the original recorded channel values for verification.</p>
+        <p class="hint">Save TDMS writes a <b>new</b> .tdms file from the copy you are viewing (edited / simulated values when in those modes) — the original file is never overwritten. PNG/PDF use the current axes, time range, colors and labels. CSV in Original mode exports the recorded channel values exactly as stored.</p>
       </div>
     </div>
 
@@ -361,7 +420,7 @@
     </details>
   </div>
 
-  <p class="footer">Data accuracy: the chart connects recorded samples in file order; NaN / missing samples appear as gaps. Hover values are the nearest recorded sample — never interpolated. Axis and view changes affect only the display, never the data.</p>
+  <p class="footer">Designed by Karim Elshorbagy &middot; Data accuracy: the chart connects recorded samples in file order; NaN / missing samples appear as gaps. Hover values are the nearest recorded sample — never interpolated. Axis and view changes affect only the display, never the data.</p>
 </div>
 
 <script>
@@ -853,6 +912,28 @@ function modeLabelText(){
   if (VMODE === "simulated") return "Simulated Data — not an experimental measurement";
   return "Overlay — Original (faint) vs " + (EDIT_TARGET === "simulated" ? "Simulated" : "Corrected") + " (bold)";
 }
+var PROJECT = { client: "", projectId: "" };
+function editStatus(){
+  /* null in Original mode; otherwise the layer whose values are exported */
+  if (VMODE === "original") return null;
+  return EDIT_TARGET === "simulated" ? "SIMULATED" : "EDITED";
+}
+function statusSuffix(){
+  var st = editStatus();
+  return st ? "_" + st : "";
+}
+function exportDetailsLines(){
+  var lines = [];
+  if (PROJECT.client) lines.push("Client: " + PROJECT.client);
+  if (PROJECT.projectId) lines.push("Project ID: " + PROJECT.projectId);
+  lines.push("Source file: " + (TDMS ? TDMS.fileName : ""));
+  var st = editStatus();
+  if (st){
+    lines.push("Edit status: " + st + " copy — " + modeLabelText());
+    lines.push("Edit log (" + EDIT_TARGET + "): " + historySummary(EDIT_TARGET));
+  }
+  return lines;
+}
 function origSlotData(slot){
   var ch = chanByPath(SEL[slot]); return ch ? ch.data : [];
 }
@@ -1193,7 +1274,10 @@ function drawChart(ctx, W, H, exporting){
   /* Export footer: mode + edit-history summary */
   if (exporting && VMODE !== "original"){
     ctx.fillStyle = "#44586a"; ctx.font = "12px " + TEMPLATE.font; ctx.textAlign = "left";
-    var foot = modeLabelText() + "  ·  Edits (" + EDIT_TARGET + "): " + historySummary(EDIT_TARGET);
+    var foot = modeLabelText() +
+      (PROJECT.client ? "  ·  Client: " + PROJECT.client : "") +
+      (PROJECT.projectId ? "  ·  Project ID: " + PROJECT.projectId : "") +
+      "  ·  Edit log (" + EDIT_TARGET + "): " + historySummary(EDIT_TARGET);
     if (foot.length > 210) foot = foot.slice(0, 207) + "…";
     ctx.fillText(foot, L.x0, H - 8);
   }
@@ -1606,7 +1690,8 @@ function download(blob, name){
   document.body.appendChild(a); a.click();
   setTimeout(function(){ URL.revokeObjectURL(a.href); a.remove(); }, 400);
 }
-function baseName(){ return (TDMS ? TDMS.fileName.replace(/\.tdms$/i, "") : "m290") + "_chart"; }
+function baseName(){ return (TDMS ? TDMS.fileName.replace(/\.tdms$/i, "") : "m290") + statusSuffix() + "_chart"; }
+function dataBaseName(){ return (TDMS ? TDMS.fileName.replace(/\.tdms$/i, "") : "m290") + statusSuffix(); }
 $("btnPng").addEventListener("click", function(){
   exportCanvas(2600).toBlob(function(b){ if (b) download(b, baseName() + ".png"); }, "image/png");
 });
@@ -1646,11 +1731,17 @@ function buildPdf(imgBytes, iw, ih){
 }
 $("btnCsv").addEventListener("click", function(){
   if (!TDMS) return;
-  var T = timeData();
-  var cols = numericChannels();
+  var edited = !!editStatus();
+  var T = edited ? displayTime() : timeData();
+  var cols = numericChannels().map(function(c){
+    var slot = null;
+    ["bc", "temp", "oil", "sp", "press"].forEach(function(sl){ if (SEL[sl] === c.path) slot = sl; });
+    return { group: c.group, name: c.name, path: c.path,
+      data: (edited && slot) ? displayData(slot) : c.data };
+  });
   var n = T.length;
-  cols.forEach(function(c){ n = Math.max(n, 0); });
   var lines = [];
+  if (edited) exportDetailsLines().forEach(function(l){ lines.push("# " + l.replace(/,/g, ";")); });
   var header = ["Elapsed Time (s)", "Elapsed (h:mm:ss)"];
   cols.forEach(function(c){ header.push((c.group + "/" + c.name).replace(/,/g, " ")); });
   lines.push(header.join(","));
@@ -1665,13 +1756,49 @@ $("btnCsv").addEventListener("click", function(){
     });
     lines.push(row.join(","));
   }
-  download(new Blob([lines.join("\r\n")], { type: "text/csv" }), baseName().replace(/_chart$/, "") + "_data.csv");
+  download(new Blob([lines.join("\r\n")], { type: "text/csv" }), dataBaseName() + "_data.csv");
 });
 
 /* ---------- file loading ---------- */
+function setStartMsg(text, cls){
+  var m = $("startMsg"); if (!m) return;
+  m.className = cls || ""; m.textContent = text || "";
+}
+function showStart(){
+  $("startWrap").style.display = "";
+  $("mainArea").classList.remove("show");
+  $("fileBar").style.display = "none";
+  $("btnBackToChart").style.display = TDMS ? "" : "none";
+  renderProjList();
+  window.scrollTo(0, 0);
+}
+function showChart(){
+  $("startWrap").style.display = "none";
+  $("mainArea").classList.add("show");
+  $("fileBar").style.display = "";
+  updateHeaderButtons();
+  render();
+}
+function updateHeaderButtons(){
+  var on = !!TDMS;
+  ["hdrSaveProj", "hdrSaveTdms", "hdrPng", "hdrPdf", "hdrCsv"].forEach(function(id){ $(id).disabled = !on; });
+}
+function syncProjectIdentity(fromFile){
+  var ti = (TDMS && TDMS.groups["Test Info"]) ? TDMS.groups["Test Info"].props : {};
+  var clientIn = $("startClient").value.trim(), idIn = $("startProjectId").value.trim();
+  if (fromFile){
+    if (!clientIn) clientIn = String(ti["Customer"] || ti["Client"] || ti["Company"] || "").trim();
+    if (!idIn) idIn = String(ti["Project ID"] || ti["ProjectID"] || ti["Test ID"] || ti["Job ID"] || "").trim();
+    $("startClient").value = clientIn; $("startProjectId").value = idIn;
+  }
+  PROJECT.client = clientIn; PROJECT.projectId = idIn;
+  $("projClient").value = clientIn; $("projId").value = idIn;
+  if (!$("projName").value.trim())
+    $("projName").value = [clientIn, idIn].filter(Boolean).join(" ") || (TDMS ? TDMS.fileName.replace(/\.tdms$/i, "") : "");
+}
 function loadFile(file){
   var msg = $("parseMsg");
-  msg.className = ""; msg.textContent = "";
+  msg.className = ""; msg.textContent = ""; setStartMsg("", "");
   if (!file) return;
   if (!/\.tdms$/i.test(file.name)){ msg.className = "err"; msg.textContent = "That file does not have a .tdms extension."; }
   file.arrayBuffer().then(function(buf){
@@ -1680,12 +1807,14 @@ function loadFile(file){
     } catch (err){
       msg.className = "err";
       msg.textContent = "Could not parse this TDMS file: " + err.message;
+      setStartMsg(msg.textContent, "err");
       return;
     }
     var nums = numericChannels();
     if (!nums.length){
       msg.className = "err";
       msg.textContent = "The file parsed, but no numeric data channels with samples were found.";
+      setStartMsg(msg.textContent, "err");
       return;
     }
     autoDetect();
@@ -1701,24 +1830,51 @@ function loadFile(file){
     buildAllMeta();
     updateStats();
     resetWorkbench();
+    syncProjectIdentity(true);
     if (PENDING_PROJECT){ var pp = PENDING_PROJECT; PENDING_PROJECT = null; applyProject(pp); }
-    $("mainArea").classList.add("show");
+    showChart();
     if (TDMS.warnings.length){ msg.className = "warn"; msg.textContent = TDMS.warnings.join(" "); }
     fullView();
     render();
   }).catch(function(err){
     msg.className = "err"; msg.textContent = "Could not read the file: " + err.message;
+    setStartMsg(msg.textContent, "err");
   });
 }
-var dz = $("dropZone"), fi = $("fileInput");
-dz.addEventListener("click", function(){ fi.click(); });
-dz.addEventListener("keydown", function(e){ if (e.key === "Enter" || e.key === " "){ e.preventDefault(); fi.click(); } });
+var dz = $("startCard"), fi = $("fileInput");
+$("btnNewProject").addEventListener("click", function(){ syncProjectIdentity(false); fi.click(); });
+$("btnOpenProject").addEventListener("click", function(){ $("projInput").click(); });
+$("btnBackToChart").addEventListener("click", showChart);
+$("hdrProjects").addEventListener("click", showStart);
 fi.addEventListener("change", function(){ if (fi.files[0]) loadFile(fi.files[0]); fi.value = ""; });
 ["dragenter", "dragover"].forEach(function(ev){ dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.add("drag"); }); });
 ["dragleave", "drop"].forEach(function(ev){ dz.addEventListener(ev, function(e){ e.preventDefault(); dz.classList.remove("drag"); }); });
 dz.addEventListener("drop", function(e){ var f = e.dataTransfer.files && e.dataTransfer.files[0]; if (f) loadFile(f); });
 document.addEventListener("dragover", function(e){ e.preventDefault(); });
-document.addEventListener("drop", function(e){ e.preventDefault(); });
+document.addEventListener("drop", function(e){
+  e.preventDefault();
+  var f = e.dataTransfer.files && e.dataTransfer.files[0];
+  if (f && /\.tdms$/i.test(f.name) && $("startWrap").style.display === "none") loadFile(f);
+});
+/* Header actions mirror the toolbox export/save buttons */
+$("hdrSaveProj").addEventListener("click", function(){ $("btnSaveProj").click(); });
+$("hdrSaveTdms").addEventListener("click", function(){ saveTdms(); });
+$("hdrPng").addEventListener("click", function(){ $("btnPng").click(); });
+$("hdrPdf").addEventListener("click", function(){ $("btnPdf").click(); });
+$("hdrCsv").addEventListener("click", function(){ $("btnCsv").click(); });
+/* Prominent Edit Bc: edited copy + Bc curve + interval drag + scroll to toolbox */
+$("btnEditBc").addEventListener("click", function(){
+  if (!TDMS) return;
+  if (VMODE === "original" || VMODE === "overlay") setMode("corrected");
+  EDIT_CURVE = "bc"; $("selCurve").value = "bc";
+  clearPreview(); buildToolParams();
+  MODE = "select";
+  $("modeSelect").classList.add("active"); $("modePan").classList.remove("active");
+  $("editMsg").textContent = "Editing the Bc curve on the " + EDIT_TARGET + " copy — drag on the chart to select the interval, choose a tool, then Preview and Apply. The original data stays untouched.";
+  var tb = document.querySelector(".toolbox");
+  if (tb) tb.scrollIntoView({ behavior: "smooth", block: "start" });
+  render();
+});
 var resizeTimer = null;
 window.addEventListener("resize", function(){
   clearTimeout(resizeTimer);
@@ -2058,16 +2214,6 @@ function setMode(m){
   if (LAYERS.simulated) $("scenarioName").value = LAYERS.simulated.scenario || "";
   clearPreview(); renderHistory(); renderFlags(); fullViewSoft(); render();
 }
-$("btnEditBc").addEventListener("click", function(){
-  if (!TDMS){ $("editMsg").textContent = "Load a TDMS file first, then press Edit Bc."; return; }
-  setMode("corrected");
-  EDIT_CURVE = "bc"; $("selCurve").value = "bc";
-  MODE = "select"; $("modeSelect").classList.add("active"); $("modePan").classList.remove("active");
-  clearPreview(); buildToolParams(); render();
-  $("editMsg").textContent = "Editing Bc in the Corrected layer — the original stays untouched. Drag on the chart to select the interval, choose a Tool below, then Preview → Apply.";
-  var tb = $("editingToolbox");
-  if (tb && tb.scrollIntoView) tb.scrollIntoView({ behavior: "smooth", block: "start" });
-});
 $("modeOrig").addEventListener("click", function(){ setMode("original"); });
 $("modeCorr").addEventListener("click", function(){ setMode("corrected"); });
 $("modeSim").addEventListener("click", function(){ setMode("simulated"); });
@@ -2164,7 +2310,7 @@ $("btnCompare").addEventListener("click", function(){
   VMODE = savedMode === "original" ? "overlay" : savedMode;
   c.save(); c.translate(0, Hh + 8); c.beginPath(); c.rect(0, 0, W, Hh); c.clip(); drawChart(c, W, Hh, true); c.restore();
   VMODE = savedMode; HOVER = savedHover;
-  cv.toBlob(function(b){ if (b) download(b, baseName() + "_comparison.png"); }, "image/png");
+  cv.toBlob(function(b){ if (b) download(b, dataBaseName() + "_comparison.png"); }, "image/png");
 });
 $("btnCsvEdit").addEventListener("click", function(){
   if (!TDMS) return;
@@ -2175,7 +2321,9 @@ $("btnCsvEdit").addEventListener("click", function(){
   ["corrected", "simulated"].forEach(function(ln){
     if (LAYERS[ln]) slots.forEach(function(s){ if (SEL[s]) head.push(s + " — " + ln); });
   });
-  var lines = [head.join(",")];
+  var lines = [];
+  exportDetailsLines().forEach(function(l){ lines.push("# " + l.replace(/,/g, ";")); });
+  lines.push(head.join(","));
   for (var i = 0; i < T.length; i++){
     var row = [isFinite(T[i]) ? String(T[i]) : "", isFinite(T[i]) ? fmtHMS(T[i]) : ""];
     slots.forEach(function(s){ if (SEL[s]){ var v = origSlotData(s)[i]; row.push(typeof v === "number" && isFinite(v) ? String(v) : ""); } });
@@ -2184,8 +2332,165 @@ $("btnCsvEdit").addEventListener("click", function(){
     });
     lines.push(row.join(","));
   }
-  download(new Blob([lines.join("\r\n")], { type: "text/csv" }), baseName().replace(/_chart$/, "") + "_original_vs_edited.csv");
+  download(new Blob([lines.join("\r\n")], { type: "text/csv" }), dataBaseName() + "_original_vs_edited.csv");
 });
+
+
+/* ============================================================
+   TDMS writer — writes a NEW .tdms file from the copy being
+   viewed (original values in Original mode; edited/simulated
+   layer values otherwise). The source file is never touched.
+   Single segment, metadata + contiguous raw data, little-endian.
+   ============================================================ */
+function tdmsQuote(name){ return "'" + String(name).replace(/'/g, "''") + "'"; }
+function buildTdmsBlob(){
+  var enc = new TextEncoder();
+  var edited = !!editStatus();
+  /* channel path -> replacement data from the edited/simulated layer */
+  var replace = {};
+  if (edited){
+    if (SEL.time) replace[SEL.time] = displayTime();
+    ["bc", "temp", "oil", "sp", "press"].forEach(function(slot){
+      if (SEL[slot]) replace[SEL[slot]] = displayData(slot);
+    });
+  }
+  function chunks(){ return { parts: [], len: 0,
+    push: function(b){ this.parts.push(b); this.len += b.length; },
+    u32: function(v){ var b = new Uint8Array(4); new DataView(b.buffer).setUint32(0, v >>> 0, true); this.push(b); },
+    u64: function(v){ var b = new Uint8Array(8); new DataView(b.buffer).setBigUint64(0, BigInt(v), true); this.push(b); },
+    str: function(t){ var b = enc.encode(String(t)); this.u32(b.length); this.push(b); },
+    blob: function(){ var out = new Uint8Array(this.len), o = 0;
+      this.parts.forEach(function(b){ out.set(b, o); o += b.length; }); return out; } };
+  }
+  function writeProp(c, name, value){
+    c.str(name);
+    if (value instanceof Date){
+      c.u32(68);
+      var ms = value.getTime();
+      var sec = Math.floor(ms / 1000) + 2082844800;
+      var frac = BigInt(Math.round(((ms % 1000) + 1000) % 1000 / 1000 * 18446744073709551616));
+      var b = new Uint8Array(16), dv = new DataView(b.buffer);
+      dv.setBigUint64(0, frac, true); dv.setBigInt64(8, BigInt(sec), true); c.push(b);
+    } else if (typeof value === "boolean"){
+      c.u32(33); c.push(new Uint8Array([value ? 1 : 0]));
+    } else if (typeof value === "number"){
+      c.u32(10);
+      var b2 = new Uint8Array(8); new DataView(b2.buffer).setFloat64(0, value, true); c.push(b2);
+    } else {
+      c.u32(32); c.str(value == null ? "" : value);
+    }
+  }
+  function writeProps(c, props){
+    var keys = Object.keys(props || {});
+    c.u32(keys.length);
+    keys.forEach(function(k){ writeProp(c, k, props[k]); });
+  }
+  /* Collect objects: file, groups, channels (original order preserved) */
+  var objects = [];
+  var fileProps = {};
+  Object.keys(TDMS.fileProps || {}).forEach(function(k){ fileProps[k] = TDMS.fileProps[k]; });
+  if (PROJECT.client) fileProps["Client"] = PROJECT.client;
+  if (PROJECT.projectId) fileProps["Project ID"] = PROJECT.projectId;
+  fileProps["Source File"] = TDMS.fileName;
+  fileProps["Designed By"] = "Karim Elshorbagy";
+  if (edited){
+    fileProps["Edit Status"] = editStatus() + " copy — " + modeLabelText();
+    fileProps["Edit Log"] = historySummary(EDIT_TARGET);
+    if (EDIT_TARGET === "simulated" && LAYERS.simulated && LAYERS.simulated.scenario)
+      fileProps["Scenario"] = LAYERS.simulated.scenario;
+  }
+  objects.push({ path: "/", props: fileProps, channel: null });
+  var rawChannels = [];
+  TDMS.groupOrder.forEach(function(gname){
+    var g = TDMS.groups[gname];
+    objects.push({ path: "/" + tdmsQuote(gname), props: g.props, channel: null });
+    g.channels.forEach(function(ch){
+      var data = replace[ch.path] ? replace[ch.path].slice() : (ch.data || []).slice();
+      var type = replace[ch.path] ? 10 : ch.dataType;
+      var hasData = data.length > 0 && type != null && tdmsTypeSize(type) > 0 || (data.length > 0 && type === 32);
+      var entry = { path: "/" + tdmsQuote(gname) + "/" + tdmsQuote(ch.name),
+        props: ch.props, channel: { data: data, type: type, hasData: !!hasData } };
+      objects.push(entry);
+      if (hasData) rawChannels.push(entry.channel);
+    });
+  });
+  /* Raw data block (contiguous, one channel after another) */
+  var raw = chunks();
+  rawChannels.forEach(function(ch){
+    if (ch.type === 32){
+      var offs = [], blobs = [], total = 0;
+      ch.data.forEach(function(v){
+        var b = enc.encode(v == null ? "" : String(v));
+        blobs.push(b); total += b.length; offs.push(total);
+      });
+      ch.strSize = 4 * ch.data.length + total;
+      offs.forEach(function(o){ raw.u32(o); });
+      blobs.forEach(function(b){ raw.push(b); });
+    } else {
+      var sz = tdmsTypeSize(ch.type);
+      var buf = new Uint8Array(sz * ch.data.length), dv = new DataView(buf.buffer);
+      ch.data.forEach(function(v, i){
+        var o = i * sz, num = (typeof v === "number") ? v : Number(v);
+        switch (ch.type){
+          case 1: dv.setInt8(o, num | 0); break;
+          case 2: dv.setInt16(o, num | 0, true); break;
+          case 3: dv.setInt32(o, num | 0, true); break;
+          case 4: dv.setBigInt64(o, BigInt(Math.round(num || 0)), true); break;
+          case 5: dv.setUint8(o, num | 0); break;
+          case 6: dv.setUint16(o, num | 0, true); break;
+          case 7: dv.setUint32(o, num >>> 0, true); break;
+          case 8: dv.setBigUint64(o, BigInt(Math.round(num || 0)), true); break;
+          case 9: dv.setFloat32(o, num, true); break;
+          case 33: dv.setUint8(o, v ? 1 : 0); break;
+          case 68: {
+            var ms = num || 0;
+            var sec = Math.floor(ms / 1000) + 2082844800;
+            var frac = BigInt(Math.round(((ms % 1000) + 1000) % 1000 / 1000 * 18446744073709551616));
+            dv.setBigUint64(o, frac, true); dv.setBigInt64(o + 8, BigInt(sec), true);
+            break;
+          }
+          default: dv.setFloat64(o, num, true); break;
+        }
+      });
+      raw.push(buf);
+    }
+  });
+  /* Metadata block */
+  var meta = chunks();
+  meta.u32(objects.length);
+  objects.forEach(function(obj){
+    meta.str(obj.path);
+    if (obj.channel && obj.channel.hasData){
+      meta.u32(obj.channel.type === 32 ? 24 : 16); /* index-info length */
+      meta.u32(obj.channel.type);
+      meta.u32(1);                                  /* dimension */
+      meta.u64(obj.channel.data.length);
+      if (obj.channel.type === 32) meta.u64(obj.channel.strSize);
+    } else {
+      meta.u32(0xFFFFFFFF);                         /* no raw data */
+    }
+    writeProps(meta, obj.props);
+  });
+  var metaBytes = meta.blob(), rawBytes = raw.blob();
+  var lead = new Uint8Array(28), ldv = new DataView(lead.buffer);
+  lead.set(enc.encode("TDSm"), 0);
+  ldv.setUint32(4, 2 | 4 | 8, true);                /* metadata + new object list + raw data */
+  ldv.setUint32(8, 4713, true);                     /* TDMS version */
+  ldv.setBigUint64(12, BigInt(metaBytes.length + rawBytes.length), true);
+  ldv.setBigUint64(20, BigInt(metaBytes.length), true);
+  return new Blob([lead, metaBytes, rawBytes], { type: "application/octet-stream" });
+}
+function saveTdms(){
+  if (!TDMS) return;
+  var name = dataBaseName() + (editStatus() ? ".tdms" : "_copy.tdms");
+  download(buildTdmsBlob(), name);
+  var note = "Saved new TDMS file '" + name + "'" +
+    (editStatus() ? " with the " + EDIT_TARGET + " values and edit log in its properties" : " (copy of the original values)") +
+    ". The original file was not changed.";
+  $("projMsg").textContent = note;
+  $("editMsg").textContent = note;
+}
+$("btnSaveTdms").addEventListener("click", saveTdms);
 
 /* ---------- projects ---------- */
 function fileHash(){
@@ -2196,7 +2501,8 @@ function collectProject(embed){
   var p = {
     app: "fann-m290-workbench", version: 1,
     name: $("projName").value.trim() || "Untitled project",
-    client: $("projClient").value.trim(),
+    client: $("projClient").value.trim() || PROJECT.client,
+    projectId: $("projId").value.trim() || PROJECT.projectId,
     fileName: TDMS.fileName, fileHash: fileHash(), savedAt: new Date().toISOString(),
     sel: JSON.parse(JSON.stringify(SEL)), ax: JSON.parse(JSON.stringify(AX)),
     series: SERIES.map(function(s){ return { id: s.id, color: s.color, width: s.width, label: s.label, visible: s.visible }; }),
@@ -2234,61 +2540,95 @@ function replayLayer(ln, saved){
   L.flags = (saved.flags || []).slice();
   L.scenario = saved.scenario || "";
 }
+function setProjMsg(text){
+  $("projMsg").textContent = text;
+  setStartMsg(text, "warn");
+}
 function applyProject(p){
-  if (!p || p.app !== "fann-m290-workbench"){ $("projMsg").textContent = "That file is not a workbench project."; return; }
+  if (!p || p.app !== "fann-m290-workbench"){ setProjMsg("That file is not a workbench project."); return; }
+  if (p.embedded && (!TDMS || TDMS.fileName !== p.fileName)){
+    TDMS = buildPseudoTdms(p);
+    initFromTdms();
+  }
   if (TDMS && p.fileName !== TDMS.fileName){
     PENDING_PROJECT = p;
-    $("projMsg").textContent = "Project is for '" + p.fileName + "'. Load that TDMS file and the project will be applied automatically.";
+    setProjMsg("Project is for '" + p.fileName + "'. Start a new project from that .tdms file and this project will be applied automatically.");
+    showStart();
     return;
   }
-  if (!TDMS){ $("projMsg").textContent = "Load the TDMS file '" + p.fileName + "' first (or export the project with embedded data)."; return; }
+  if (!TDMS){
+    PENDING_PROJECT = p;
+    setProjMsg("Now start a new project from the TDMS file '" + p.fileName + "' — this project will be applied automatically.");
+    showStart();
+    return;
+  }
   SEL = p.sel || SEL; AX = p.ax || AX;
   if (p.series) p.series.forEach(function(sv){ var s = seriesById(sv.id); if (s){ s.color = sv.color; s.width = sv.width; s.label = sv.label; s.visible = sv.visible; } });
   if (p.style){ TEMPLATE.style = p.style; $("selStyle").value = p.style; }
   REVIEW_FLAG = !!p.reviewFlag; $("chkReview").checked = REVIEW_FLAG;
   $("projName").value = p.name || ""; $("projClient").value = p.client || "";
+  $("projId").value = p.projectId || "";
+  $("startClient").value = p.client || ""; $("startProjectId").value = p.projectId || "";
+  PROJECT.client = p.client || ""; PROJECT.projectId = p.projectId || "";
   replayLayer("corrected", p.layers.corrected || {});
   replayLayer("simulated", p.layers.simulated || {});
   buildChannelPickers(); buildSeriesControls(); syncAxisInputs(); updateStats();
   setMode(LAYERS.simulated.ops.length ? "simulated" : "corrected");
+  showChart();
   $("projMsg").textContent = "Project '" + p.name + "' applied — " + (p.layers.corrected.ops.length + p.layers.simulated.ops.length) + " recorded operations replayed on the original data.";
 }
 function loadStoredProjects(){
   try { return JSON.parse(localStorage.getItem("fann290.projects.v1") || "[]"); } catch (e){ return []; }
 }
 function renderProjList(){
-  var host = $("projList"); host.innerHTML = "";
   var list = loadStoredProjects();
-  if (!list.length){ host.innerHTML = "<p class='hint'>No saved projects on this device yet.</p>"; return; }
-  list.forEach(function(p, i){
-    var row = document.createElement("div"); row.className = "projRow";
-    var sp = document.createElement("span"); sp.style.flex = "1 1 auto";
-    sp.textContent = p.name + (p.client ? " — " + p.client : "") + " (" + p.fileName + ")";
-    var open = document.createElement("button"); open.className = "mini"; open.textContent = "Open";
-    open.addEventListener("click", function(){ applyProject(loadStoredProjects()[i]); });
-    var del = document.createElement("button"); del.className = "mini"; del.textContent = "Delete";
-    del.addEventListener("click", function(){
-      var l = loadStoredProjects(); l.splice(i, 1);
-      try { localStorage.setItem("fann290.projects.v1", JSON.stringify(l)); } catch (e){}
-      renderProjList();
+  [$("projList"), $("startProjList")].forEach(function(host){
+    if (!host) return;
+    host.innerHTML = "";
+    if (!list.length){ host.innerHTML = "<p class='hint'>No projects saved in this browser yet.</p>"; return; }
+    list.forEach(function(p, i){
+      var row = document.createElement("div"); row.className = "projRow";
+      var sp = document.createElement("span"); sp.style.flex = "1 1 auto";
+      sp.textContent = p.name + (p.client ? " — " + p.client : "") +
+        (p.projectId ? " · " + p.projectId : "") + " (" + p.fileName + ")" +
+        (p.savedAt ? " · " + new Date(p.savedAt).toLocaleDateString() : "");
+      var open = document.createElement("button"); open.className = "mini"; open.textContent = "Open";
+      open.addEventListener("click", function(){ applyProject(loadStoredProjects()[i]); });
+      var del = document.createElement("button"); del.className = "mini"; del.textContent = "Delete";
+      del.addEventListener("click", function(){
+        var l = loadStoredProjects(); l.splice(i, 1);
+        try { localStorage.setItem("fann290.projects.v1", JSON.stringify(l)); } catch (e){}
+        renderProjList();
+      });
+      row.appendChild(sp); row.appendChild(open); row.appendChild(del);
+      host.appendChild(row);
     });
-    row.appendChild(sp); row.appendChild(open); row.appendChild(del);
-    host.appendChild(row);
   });
 }
 $("btnSaveProj").addEventListener("click", function(){
   if (!TDMS) return;
-  var p = collectProject(false);
-  var list = loadStoredProjects();
-  list = list.filter(function(x){ return x.name !== p.name; });
-  list.push(p);
-  try {
-    localStorage.setItem("fann290.projects.v1", JSON.stringify(list));
-    $("projMsg").textContent = "Project saved on this device. It stores the operations and settings (not the raw data) — reopen it with the same TDMS file loaded.";
-  } catch (e){
+  syncProjectIdentity(false);
+  PROJECT.client = $("projClient").value.trim() || PROJECT.client;
+  PROJECT.projectId = $("projId").value.trim() || PROJECT.projectId;
+  $("startClient").value = PROJECT.client; $("startProjectId").value = PROJECT.projectId;
+  var base = loadStoredProjects().filter(function(x){ return x.name !== ($("projName").value.trim() || "Untitled project"); });
+  var saved = null;
+  [true, false].forEach(function(embed){
+    if (saved) return;
+    try {
+      var p = collectProject(embed);
+      localStorage.setItem("fann290.projects.v1", JSON.stringify(base.concat([p])));
+      saved = p;
+    } catch (e){ /* try without embedded data */ }
+  });
+  if (saved){
+    $("projMsg").textContent = saved.embedded
+      ? "Project saved in this browser (with its data) — reopen it any time from Projects."
+      : "Project saved in this browser (operations and settings) — reopening it will ask for the same TDMS file.";
+  } else {
     $("projMsg").innerHTML = "";
     var w = document.createElement("div"); w.className = "warnBox";
-    w.textContent = "Device storage is full — the project was not saved here. Use 'Export project (.json)' instead.";
+    w.textContent = "Browser storage is full — the project was not saved here. Use 'Export project (.json)' instead.";
     $("projMsg").appendChild(w);
   }
   renderProjList();
@@ -2304,11 +2644,7 @@ $("projInput").addEventListener("change", function(){
   if (!f) return;
   f.text().then(function(txt){
     var p;
-    try { p = JSON.parse(txt); } catch (e){ $("projMsg").textContent = "Could not read that project file."; return; }
-    if (p.embedded && (!TDMS || TDMS.fileName !== p.fileName)){
-      TDMS = buildPseudoTdms(p);
-      initFromTdms();
-    }
+    try { p = JSON.parse(txt); } catch (e){ setProjMsg("Could not read that project file."); return; }
     applyProject(p);
   });
 });
@@ -2335,8 +2671,7 @@ function initFromTdms(){
   if (!SEL.time && nums.length) SEL.time = nums[0].path;
   parseEvents(); fitAxes(); buildChannelPickers(); buildSeriesControls();
   buildTestInfo(); buildEvents(); buildProfile(); buildChannelTable(); buildAllMeta(); updateStats();
-  $("mainArea").classList.add("show");
-  resetWorkbench(); fullView(); render();
+  resetWorkbench(); syncProjectIdentity(true); showChart(); fullView(); render();
 }
 function resetWorkbench(){
   LAYERS = { corrected: null, simulated: null };
@@ -2345,8 +2680,19 @@ function resetWorkbench(){
   $("ivStart").value = ""; $("ivEnd").value = ""; $("scenarioName").value = "";
   renderRefs(); updateRefStats(); setMode("original");
 }
+["startClient", "startProjectId"].forEach(function(id){
+  $(id).addEventListener("change", function(){ syncProjectIdentity(false); });
+});
+["projClient", "projId"].forEach(function(id){
+  $(id).addEventListener("change", function(){
+    PROJECT.client = $("projClient").value.trim();
+    PROJECT.projectId = $("projId").value.trim();
+    $("startClient").value = PROJECT.client; $("startProjectId").value = PROJECT.projectId;
+  });
+});
 buildToolParams();
 renderProjList();
+updateHeaderButtons();
 
 </script>
 </body>
