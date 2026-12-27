@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>M290 TDMS Editor &amp; Simulation Workbench</title>
+<meta name="claude:search" content="A workbench for opening M290 consistometer TDMS files in the browser. It charts consistency (Bc), temperature and pressure against elapsed time, keeps the recorded data unchanged, and marks any edited or simulated view for training use. Exports PNG, PDF, CSV and project files with an edit log.">
+<style>/*CSS*/</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo">M290</span> TDMS Editor &amp; Simulation Workbench</div>
+  <div id="projInfo" class="fileinfo"></div>
+  <div class="spacer"></div>
+  <button class="btn" id="btnSaveProj" disabled title="Save the project (original file, edits, flags, references and history)">Save project</button>
+  <button class="btn" id="btnTdms" disabled title="Original: the original file unchanged. Edited or simulated: a new .tdms with the copy's values and its status written into the file properties">Save TDMS</button>
+  <button class="btn" id="btnPng" disabled>Export PNG</button>
+  <button class="btn" id="btnPdf" disabled>Export PDF</button>
+  <button class="btn" id="btnCsv" disabled>Export CSV</button>
+  <button class="btn" id="btnHome" title="Projects">Projects</button>
+</header>
+
+<div id="welcome" class="welcome">
+  <div class="card">
+    <h1>M290 TDMS Editor &amp; Simulation Workbench</h1>
+    <p>Start a project from an original <b>.tdms</b> file, or reopen a saved project. Everything runs inside this browser window: files are never uploaded anywhere, and the original .tdms file is never changed.</p>
+    <div class="grid2 newproj">
+      <label>Client <input id="npClient" type="text" placeholder="e.g. Client name"></label>
+      <label>Project ID <input id="npId" type="text" placeholder="e.g. 1234567-1"></label>
+    </div>
+    <div class="row wrap">
+      <label class="btn primary big">New project from .tdms file<input id="fileInput" type="file" accept=".tdms,.zip" hidden></label>
+      <label class="btn big">Open project file<input id="projInput" type="file" accept=".m290proj,.json" hidden></label>
+    </div>
+    <div class="credit">Designed by Karim Elshorbagy</div>
+    <div class="hint">If the client and project ID are left empty they are filled from the file's Test Info.</div>
+    <h3>Saved in this browser</h3>
+    <div id="library" class="library"><div class="hint">Loading…</div></div>
+    <ul class="notes">
+      <li><b>Original</b> mode shows the recorded samples exactly as stored. They cannot be edited.</li>
+      <li><b>Edited copy</b> and <b>Simulated</b> modes work on separate copies. Every edit is kept as a step in the history, with the tool, settings and time interval.</li>
+      <li>Any chart or file with edited or simulated values carries the edit status in the file name, the export details and the edit log. Exports of the original stay unmarked.</li>
+    </ul>
+  </div>
+</div>
+
+<main id="app" class="hidden">
+  <aside id="side">
+    <div class="sidetabs">
+      <button class="stab active" data-stab="edit">Edit</button>
+      <button class="stab" data-stab="chart">Chart</button>
+      <button class="stab" data-stab="compare">Compare</button>
+      <button class="stab" data-stab="project">Project</button>
+    </div>
+
+    <!-- ===== EDIT ===== -->
+    <div class="spane" id="sp-edit">
+      <div id="edNotice" class="notice"></div>
+      <div id="scenarioBox" class="hidden">
+        <div class="axtitle">Simulations</div>
+        <div class="row"><select id="scSel"></select></div>
+        <div class="row wrap">
+          <button class="btn small" id="scNew">New</button>
+          <button class="btn small" id="scDup">Duplicate</button>
+          <button class="btn small" id="scRename">Rename</button>
+          <button class="btn small" id="scDel">Delete</button>
+        </div>
+        <div class="row wrap">
+          <button class="btn small" id="scSave" title="Save only this simulation, with its edit steps and history, as its own file">Save to file</button>
+          <label class="btn small" title="Add a simulation file saved from this same TDMS file">Open file<input id="scOpen" type="file" accept=".json,.m290scn" hidden></label>
+        </div>
+      </div>
+      <div id="editTools">
+        <div class="axtitle">1. Curve</div>
+        <div class="row"><select id="edTarget"></select></div>
+        <div class="axtitle">2. Section</div>
+        <div class="grid2">
+          <label>Start <input id="edStart" type="text" placeholder="hh:mm:ss"></label>
+          <label>End <input id="edEnd" type="text" placeholder="hh:mm:ss"></label>
+        </div>
+        <div class="row wrap"><button class="btn small" id="edUseSel">Use chart selection</button><button class="btn small" id="edWhole">Whole test</button><span id="edSecInfo" class="hint"></span></div>
+        <div class="hint">Tip: use <b>Select interval</b> above the chart and drag across the curve. For one point, use <b>Pick point</b> and click it.</div>
+        <div class="axtitle">3. Tool</div>
+        <div class="row"><select id="edTool"></select></div>
+        <div id="edParams"></div>
+        <div id="edPreview" class="preview hidden"></div>
+        <div class="row"><button class="btn primary" id="edAccept" disabled>Accept</button><button class="btn" id="edReject" disabled>Reject</button></div>
+      </div>
+      <div class="axtitle">Edit history <span class="hint" id="histCount"></span></div>
+      <div class="row wrap"><button class="btn small" id="undo">Undo</button><button class="btn small" id="redo">Redo</button><button class="btn small" id="resetWs">Reset to original</button></div>
+      <div id="opList" class="oplist"></div>
+
+      <div class="axtitle" style="margin-top:12px">Review flags</div>
+      <div class="hint">Flags are shown on the chart and on every export, in every mode.</div>
+      <div class="grid2">
+        <label>Category <select id="flCat"><option>Suspected machine issue: temperature</option><option>Suspected machine issue: Bc</option><option>Suspected machine issue: pressure</option><option>Other observation</option></select></label>
+        <label>Note <input id="flNote" type="text" placeholder="what you saw"></label>
+      </div>
+      <div class="row"><button class="btn small" id="flAdd">Flag the selected section</button></div>
+      <div id="flagList"></div>
+      <label class="chk"><input id="rvFlag" type="checkbox"> Flag this test for technical review</label>
+      <label class="full">Reason <input id="rvReason" type="text" placeholder="e.g. temperature excursion may have affected Bc"></label>
+    </div>
+
+    <!-- ===== CHART ===== -->
+    <div class="spane hidden" id="sp-chart">
+      <div class="axisblock">
+        <div class="axtitle">Chart layout</div>
+        <div class="row wrap"><button class="btn small primary" id="presetDM">Data Manager layout</button><button class="btn small" id="presetM290">Instrument screen (photo)</button><button class="btn small" id="presetDefault">Report layout</button></div>
+        <div class="hint"><b>Data Manager layout</b> follows the Data Manager screenshot: four scales (slurry temperature and pressure on the left, Bc and oil temperature on the right), the Test Information and Events/Results tables on top, no legend. The scale ranges come from a rule worked out from one screenshot. <b>Instrument screen</b> follows the earlier phone photo of the instrument's own screen.</div>
+        <label>Header rows shown <input id="headerRows" type="number" min="1" max="30" step="1" style="width:60px"></label>
+        <label class="chk"><input id="dmHeader" type="checkbox"> Test Information and Events/Results tables above the chart</label>
+        <label class="chk"><input id="boldTicks" type="checkbox"> Bold tick labels</label>
+        <label class="chk"><input id="eventLines" type="checkbox"> Bc event lines on the chart</label>
+        <label class="chk"><input id="readouts" type="checkbox"> Readout boxes with the values at the cursor (click the chart to place the cursor)</label>
+        <label>Minor vertical grid <select id="xMinor"><option value="1">None</option><option value="2">Half a tick step</option><option value="4">Quarter of a tick step</option></select></label>
+      </div>
+      <details open>
+        <summary>Channels</summary>
+        <div class="row"><label>Time (X axis)</label><select id="timeSel"></select></div>
+        <div class="hint" id="timeHint"></div>
+        <div id="seriesList"></div>
+        <div class="row"><button class="btn small" id="addSeries">+ Add series</button></div>
+      </details>
+      <details open>
+        <summary>Axes</summary>
+        <div class="axisblock">
+          <div class="axtitle">Elapsed time (X)</div>
+          <div class="grid2">
+            <label>Start <input id="xMin" type="text" placeholder="hh:mm:ss"></label>
+            <label>End <input id="xMax" type="text" placeholder="hh:mm:ss"></label>
+            <label>Tick every (min) <input id="xStep" type="number" min="0" step="any" placeholder="auto"></label>
+            <label>Format <select id="xFormat"><option value="hhmm">hh:mm</option><option value="hms">hh:mm:ss</option><option value="min">minutes</option><option value="hr">hours</option><option value="s">seconds</option></select></label>
+          </div>
+          <label class="full">Label <input id="xLabel" type="text"></label>
+          <label class="chk"><input id="xGrid" type="checkbox"> Vertical grid lines</label>
+        </div>
+        <div id="yAxes"></div>
+        <div class="row"><button class="btn small" id="autoAll">Auto-scale all axes</button></div>
+      </details>
+      <details>
+        <summary>Chart text and look</summary>
+        <div class="hint">All of the chart's look lives in this one template, so it can be matched to an original M290 chart printout.</div>
+        <label class="chk"><input id="showTitle" type="checkbox"> Show title</label>
+        <label class="full">Title <input id="title" type="text"></label>
+        <label class="full">Subtitle <input id="subtitle" type="text"></label>
+        <div class="grid2">
+          <label>Title size <input id="titleSize" type="number" min="6" max="40"></label>
+          <label>Subtitle size <input id="subtitleSize" type="number" min="6" max="30"></label>
+          <label>Tick label size <input id="tickSize" type="number" min="6" max="30"></label>
+          <label>Axis label size <input id="labelSize" type="number" min="6" max="30"></label>
+          <label>Legend size <input id="legendSize" type="number" min="6" max="30"></label>
+          <label>Legend <select id="legend"><option value="top-left">Inside, top left</option><option value="top-right">Inside, top right</option><option value="bottom-left">Inside, bottom left</option><option value="bottom-right">Inside, bottom right</option><option value="below">Below the chart</option><option value="none">None</option></select></label>
+          <label>Grid colour <input id="gridColor" type="color"></label>
+          <label>Plot background <input id="plotBackground" type="color"></label>
+          <label>Chart background <input id="background" type="color"></label>
+          <label>Frame and tick colour <input id="axisColor" type="color"></label>
+        </div>
+        <label class="chk"><input id="boldLabels" type="checkbox"> Bold axis labels</label>
+        <label class="chk"><input id="origFoot" type="checkbox"> In Original mode, print "Original experimental data" under the chart</label>
+      </details>
+      <details>
+        <summary>Bc events</summary>
+        <div id="eventChecks"></div>
+        <label class="chk"><input id="eventLabels" type="checkbox"> Label event lines on the chart</label>
+        <label class="chk"><input id="eventBox" type="checkbox"> List events in the legend</label>
+        <div class="grid2">
+          <label>Event colour <input id="eventColor" type="color"></label>
+          <label>Add Bc threshold <span class="inline"><input id="customBc" type="number" step="any" placeholder="e.g. 60"><button class="btn small" id="addCustom">Add</button></span></label>
+        </div>
+        <div class="hint">An added threshold is found from the data as the first sample at or above that Bc, and is marked "from data".</div>
+      </details>
+      <details>
+        <summary>Export settings</summary>
+        <div class="axtitle">PNG</div>
+        <div class="grid2">
+          <label>Width (px) <input id="pngW" type="number" min="300" max="6000"></label>
+          <label>Height (px) <input id="pngH" type="number" min="200" max="6000"></label>
+          <label>Resolution <select id="pngScale"><option value="1">1× (96 dpi)</option><option value="2">2× (192 dpi)</option><option value="3">3× (288 dpi)</option><option value="4">4× (384 dpi)</option></select></label>
+        </div>
+        <div class="axtitle">PDF</div>
+        <div class="grid2">
+          <label>Page <select id="pdfSize"><option value="A4">A4</option><option value="Letter">Letter</option></select></label>
+          <label>Orientation <select id="pdfOrient"><option value="landscape">Landscape</option><option value="portrait">Portrait</option></select></label>
+        </div>
+        <label class="chk"><input id="pdfHeader" type="checkbox"> Test header (from the file's Test Info)</label>
+        <label>Header style <select id="pdfLayout"><option value="report">Report (fields grid, events table below the chart)</option><option value="m290">M290 screen (Test Information and Events/Results tables at the top)</option></select></label>
+        <label class="chk"><input id="pdfEvents" type="checkbox"> Bc event table</label>
+        <label class="chk"><input id="pdfSchedule" type="checkbox"> Test schedule table</label>
+        <label class="chk"><input id="pdfFooter" type="checkbox"> Source file line (name and SHA-256)</label>
+        <div class="hint">Edited and simulated PDFs always get a second page with the edit log.</div>
+        <div class="axtitle">CSV</div>
+        <div class="grid2">
+          <label>Rows <select id="csvScope"><option value="all">All samples</option><option value="view">Time range on chart</option><option value="sel">Selected interval</option></select></label>
+          <label>Columns <select id="csvCols"><option value="all">All data channels</option><option value="plotted">Plotted series only</option></select></label>
+        </div>
+      </details>
+      <details>
+        <summary>Chart style template</summary>
+        <div class="hint">Save axis ranges, colours and text as a template, then reuse it for the next test.</div>
+        <div class="row wrap">
+          <button class="btn small" id="saveDefault">Use as default</button>
+          <button class="btn small" id="clearDefault">Clear default</button>
+          <button class="btn small" id="saveTpl">Save template file</button>
+          <label class="btn small">Load template<input id="loadTpl" type="file" accept=".json" hidden></label>
+        </div>
+        <label class="chk"><input id="tplRanges" type="checkbox"> Templates keep the axis ranges</label>
+      </details>
+    </div>
+
+    <!-- ===== COMPARE ===== -->
+    <div class="spane hidden" id="sp-compare">
+      <div class="hint">Load earlier tests of the same slurry system as references. They are drawn as thin dashed lines and are never mixed into this test's data.</div>
+      <div class="row"><label class="btn small">+ Load reference .tdms<input id="refInput" type="file" accept=".tdms,.zip" multiple hidden></label></div>
+      <div id="refList"></div>
+      <div class="axtitle" style="margin-top:10px">Compare with a reference</div>
+      <div class="grid2">
+        <label>Reference <select id="cmpRef"></select></label>
+        <label>Against <select id="cmpWhat"><option value="shown">The curves shown now</option><option value="original">Original data</option></select></label>
+        <label>Flag Bc difference over <input id="cmpBcTol" type="number" step="any" value="5"></label>
+        <label>Flag temperature difference over <input id="cmpTTol" type="number" step="any" value="5"></label>
+      </div>
+      <label class="chk"><input id="cmpChart" type="checkbox"> Show the difference chart under the main chart</label>
+      <div class="row"><button class="btn small" id="cmpRun">Compare</button></div>
+      <div id="cmpOut"></div>
+    </div>
+
+    <!-- ===== PROJECT ===== -->
+    <div class="spane hidden" id="sp-project">
+      <label class="full">Client <input id="pjClient" type="text"></label>
+      <label class="full">Project ID <input id="pjId" type="text"></label>
+      <label class="full">Notes <textarea id="pjNotes" rows="3"></textarea></label>
+      <div class="row wrap">
+        <button class="btn small primary" id="pjSaveLib">Save in this browser</button>
+        <button class="btn small" id="pjSaveFile">Save project file</button>
+      </div>
+      <div class="hint">A project file (.m290proj) holds the original .tdms file, references, edits, scenarios, flags and the full history. Keep a copy on the lab drive; the browser store is only a convenience.</div>
+      <div id="pjStatus" class="hint"></div>
+      <div class="axtitle" style="margin-top:10px">Integrity</div>
+      <div id="integrity" class="hint"></div>
+      <div class="axtitle" style="margin-top:10px">Exports from this project</div>
+      <div id="exportList" class="hint"></div>
+    </div>
+  </aside>
+
+  <section id="center">
+    <div class="modebar">
+      <div class="seg big" role="group" aria-label="View">
+        <button class="vbtn" data-view="original">Original</button>
+        <button class="vbtn" data-view="corrected">Edited copy</button>
+        <button class="vbtn" data-view="simulated">Simulated</button>
+        <button class="vbtn" data-view="overlay">Compare</button>
+      </div>
+      <span id="ovSource" class="ovsrc hidden" title="What to show with the original in Compare mode"></span>
+      <span id="modeTag" class="modetag"></span>
+    </div>
+    <div class="toolbar">
+      <div class="seg" role="group" aria-label="Mouse mode">
+        <button class="segbtn" data-mode="select" title="Drag to select a time interval">Select interval</button>
+        <button class="segbtn" data-mode="point" title="Click a curve to pick one recorded sample">Pick point</button>
+        <button class="segbtn" data-mode="drag" title="Press on a point of a curve and drag it up or down">Drag point</button>
+        <button class="segbtn" data-mode="zoom" title="Drag to zoom the time axis (hold Shift to zoom the value axes too)">Box zoom</button>
+        <button class="segbtn" data-mode="pan" title="Drag to move along the time axis">Pan</button>
+      </div>
+      <button class="btn small" id="zoomIn" title="Zoom in on time">＋</button>
+      <button class="btn small" id="zoomOut" title="Zoom out on time">－</button>
+      <button class="btn small" id="back" title="Undo the last zoom or pan">Back</button>
+      <button class="btn small" id="resetView" title="Show the whole test">Whole test</button>
+      <label class="chk inline"><input id="exact" type="checkbox"> Full-precision values</label>
+      <div class="spacer"></div>
+      <span class="hint">Zoom: hold <b>Ctrl</b> and drag a box on the chart, or Ctrl + mouse wheel. Drag a scale to move it. Double-click or <b>Whole test</b> to go back.</span>
+    </div>
+    <div id="dmHead" class="dmhead hidden"></div>
+    <div id="chartWrap">
+      <canvas id="chart"></canvas>
+      <canvas id="overlay"></canvas>
+      <div id="tip" class="tip hidden"></div>
+    </div>
+    <div id="diffWrap" class="hidden"><canvas id="diffChart"></canvas></div>
+    <div id="selPanel" class="selpanel hidden"></div>
+    <div class="tabs">
+      <button class="tab active" data-tab="info">Test info</button>
+      <button class="tab" data-tab="events">Events</button>
+      <button class="tab" data-tab="schedule">Motor &amp; schedule</button>
+      <button class="tab" data-tab="data">Data</button>
+      <button class="tab" data-tab="log">History log</button>
+      <button class="tab" data-tab="structure">File structure</button>
+    </div>
+    <div id="tab-info" class="tabpane"></div>
+    <div id="tab-events" class="tabpane hidden"></div>
+    <div id="tab-schedule" class="tabpane hidden"></div>
+    <div id="tab-data" class="tabpane hidden"></div>
+    <div id="tab-log" class="tabpane hidden"></div>
+    <div id="tab-structure" class="tabpane hidden"></div>
+  </section>
+</main>
+<div id="drop" class="drop hidden"><div>Drop a .tdms file to start a project, or a .m290proj file to open one</div></div>
+<div id="toast" class="toast hidden"></div>
+<script>/*JS*/</script>
+</body>
+</html>
