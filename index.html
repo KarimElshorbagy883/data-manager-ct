@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Data Manager CT - Thickening Time</title>
+<title>M290 TDMS Editor &amp; Simulation Workbench</title>
 <meta name="claude:search" content="A workbench for opening M290 consistometer TDMS files in the browser. It charts consistency (Bc), temperature and pressure against elapsed time, keeps the recorded data unchanged, and marks any edited or simulated view for training use. Exports PNG, PDF, CSV and project files with an edit log.">
 <style>*{box-sizing:border-box}
 html,body{margin:0;height:100%;font:13px/1.4 "Segoe UI",Arial,Helvetica,sans-serif;color:#1d2430;background:#eef1f5}
@@ -172,7 +172,7 @@ td.ed{cursor:text}td.ed:hover{outline:1px solid #8aa4d6}
 </head>
 <body>
 <header class="topbar">
-  <div class="brand"><span class="logo">CT</span> Data Manager CT <span style="opacity:.75;font-weight:400">- Thickening Time</span></div>
+  <div class="brand"><span class="logo">M290</span> TDMS Editor &amp; Simulation Workbench</div>
   <div id="projInfo" class="fileinfo"></div>
   <div class="spacer"></div>
   <button class="btn" id="btnSaveProj" disabled title="Save the project (original file, edits, flags, references and history)">Save project</button>
@@ -185,7 +185,7 @@ td.ed{cursor:text}td.ed:hover{outline:1px solid #8aa4d6}
 
 <div id="welcome" class="welcome">
   <div class="card">
-    <h1>Data Manager CT</h1><p style="margin:-6px 0 10px;opacity:.75">Thickening Time</p>
+    <h1>M290 TDMS Editor &amp; Simulation Workbench</h1>
     <p>Start a project from an original <b>.tdms</b> file, or reopen a saved project. Everything runs inside this browser window: files are never uploaded anywhere, and the original .tdms file is never changed.</p>
     <div class="grid2 newproj">
       <label>Client <input id="npClient" type="text" placeholder="e.g. Client name"></label>

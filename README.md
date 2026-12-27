@@ -1,4 +1,4 @@
-# Data Manager CT - Thickening Time
+# M290 TDMS Editor & Simulation Workbench
 
 A single-page tool for viewing M290 consistometer TDMS files in a Data Manager style chart, making clearly labelled edits and simulations, and exporting PNG, PDF, CSV and TDMS.
 
